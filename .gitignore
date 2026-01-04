@@ -18,6 +18,9 @@ Thumbs.db
 # AI/LLM tools
 .claude/
 
+# Discussion documents
+discussion-*.md
+
 # Temporary files
 *.tmp
 analysis.txt
