@@ -1,10 +1,16 @@
 {
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "test": "node tests/integration.test.js",
     "serve": "npx serve -l 8080 ."
   },
   "dependencies": {
     "@thegetty/linkedart.js": "^0.21.1"
+  },
+  "devDependencies": {
+    "vite": "^7.3.0"
   }
 }
