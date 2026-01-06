@@ -11,6 +11,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **运行环境**: Modern Web Browser (ES6 modules support required)
 - **数据格式**: JSON-LD (Linked Art context)
 - **架构**: 模块化架构 - Web UI组件
+- **核心库**: @thegetty/linkedart.js (Getty 官方 Linked Art 库)
+
+## 依赖项
+
+```json
+{
+  "@thegetty/linkedart.js": "^0.21.1"
+}
+```
+
+Getty 库提供以下功能：
+- `normalizeFieldToArray()` - 字段标准化为数组
+- `normalizeFieldWithParts()` - 带 parts 结构的字段标准化
+- `getValueOrContent()` - 提取值或内容
+- `getPrimaryName()` - 获取主名称（支持语言过滤）
+- `getClassifiedAs()` / `getClassifiedBy()` - 按分类过滤
+- `getAccessionNumbers()`, `getDimensionsDescriptions()`, 等对象访问器
 
 ## 开发环境设置
 
@@ -33,9 +50,9 @@ npx serve -l 8080 .
 
 ```
 js/
-├── latool-core.js           # 核心分析逻辑 (LinkedArtAnalyzer类 - 浏览器版本)
-├── jsonld-analyzer.js       # JSON-LD结构分析 (JsonLdAnalyzer类)
-├── complete-parser.js       # 完整实体递归解析
+├── linked-art-adapter.js    # Getty 库适配器层 (LinkedArtAdapter类)
+├── jsonld-analyzer.js       # JSON-LD结构分析 (JsonLdAnalyzer类) - 使用 Getty 库
+├── complete-parser.js       # 完整实体递归解析 - 使用 Getty 库
 ├── translations.js          # 国际化翻译 (EN/ZH)
 ├── ui.js                    # 旧版单文件UI控制器 (已弃用)
 └── ui/                      # 模块化UI组件
@@ -59,26 +76,62 @@ js/
 
 ### 核心类和函数
 
-#### LinkedArtAnalyzer (js/latool-core.js)
-- `fetchJson(url)` - 从URL获取JSON数据
-- `convertToFullUri(id)` - 将紧凑ID扩展为完整URI
-- `expandNumericIds(data)` - 递归扩展所有数值ID
-- `getTerm(uri, dataField, termType)` - 从Getty词汇表获取术语
-- `analyze(url, options)` - 主分析入口
-- `formatResults(analysisResult)` - 格式化结果用于显示
+#### LinkedArtAdapter (js/linked-art-adapter.js)
+*适配器层，封装 Getty 库并提供项目特定扩展*
 
-#### JsonLdAnalyzer (js/jsonld-analyzer.js)
-- `analyze(data, url)` - 分析JSON-LD结构
-- `extractProperties(data)` - 提取所有属性
-- `extractVocabularies(data)` - 提取词汇表引用
-- `buildStructureTree(data)` - 构建结构树
+**基础辅助函数**:
+- `normalizeFieldToArray(obj, field)` - 标准化字段为数组
+- `normalizeFieldWithParts(obj, field)` - 标准化带 parts 的字段
+- `getValueOrContent(obj)` - 获取值或内容
+
+**名称和标签辅助函数**:
+- `getPrimaryName(obj, options)` - 获取主名称（支持语言过滤）
+- `getLabel(obj)` - 获取标签（多来源回退）
+- `getPrimaryNames(obj, options)` - 获取所有名称
+
+**分类辅助函数**:
+- `getClassifiedAs(arr, classification)` - 按单个分类过滤
+- `getClassifiedBy(arr, classifications, options)` - 按多个分类过滤（AND/OR）
+- `getValuesByClassification(arr, classifications, options)` - 获取分类值
+- `getClassified(arr, classifications, options)` - 低级分类过滤
+
+**对象字段访问器**:
+- `getAccessionNumbers(obj)` - 获取登录号
+- `getDimensionsDescriptions(obj)` - 获取尺寸描述
+- `getDigitalImages(obj)` - 获取数字图像
+- `getRightsStatements(obj)` - 获取权利声明
+- `getMaterialStatements(obj)` - 获取材料声明
+- `getProductionTimespans(obj)` - 获取生产时间跨度
+- `getWorkTypes(obj)` - 获取作品类型
+- `getClassifications(obj)` - 获取分类
+- `getCarriedOutBy(obj)` - 获取执行者（创作者）
+
+**项目特定扩展**:
+- `extractEntityTypes(data)` - 提取实体类型（结合 @type, type, classified_as）
 - `identifyVocabulary(url)` - 识别词汇表来源
+- `getVocabularyName(key)` - 获取词汇表显示名称
+- `getId(obj)` - 获取对象 ID
+
+#### JsonLdAnalyzer (js/linked-art-adapter.js + js/jsonld-analyzer.js)
+*使用 Getty 适配器的 JSON-LD 结构分析*
+
+**核心方法**（通过 Getty 适配器）:
+- `analyze(data, url)` - 分析 JSON-LD 结构
+- `extractEntityType(data)` - 提取实体类型（使用 adapter.extractEntityTypes）
+- `extractLabel(data)` - 提取标签（使用 adapter.getLabel）
+- `extractId(data)` - 提取 ID（使用 adapter.getId）
+
+**项目特定方法**:
+- `extractProperties(data, depth, maxDepth)` - 提取所有属性
+- `extractVocabularies(data, maxDepth)` - 提取词汇表引用（使用 adapter.identifyVocabulary）
+- `buildStructureTree(data, maxDepth)` - 构建结构树（可视化）
 - `buildTreeNode(obj, parentKey, path, depth, maxDepth)` - 构建树节点
 - `generateSummary(data)` - 生成结构摘要
 
 #### CompleteParser (js/complete-parser.js)
-- `parseEntity(entity, fetch, logMessages, options)` - 递归解析实体
-- `formatParsedEntity(parsed, indent)` - 格式化解析结果
+*使用 Getty 适配器的完整实体递归解析*
+
+- `parseEntity(entity, fetch, logMessages, options)` - 递归解析实体（使用 adapter.getLabel, adapter.getValueOrContent）
 - `getParsedEntityStats(parsed)` - 获取实体统计信息
 - `getEntityHierarchy(parsed, path, maxDepth)` - 获取实体层次结构
 - `getPropertyByPath(parsed, path)` - 按路径获取属性
@@ -121,24 +174,6 @@ js/
 - `buildTreeContent(property, path)` - 构建树内容
 - `filterPropertyGrid(searchTerm)` - 过滤属性网格
 
-### 提取模式 (js/latool-core.js)
-
-LinkedArtAnalyzer 类包含多个模式提取方法：
-
-| 模式方法 | 提取内容 |
-|---------|---------|
-| `namePattern(data)` | 名称和标题（主要、展览、前称） |
-| `identifierPattern(data)` | 登录号和标识符 |
-| `creatorPattern(data)` | 创作者信息和归属 |
-| `typePattern(data)` | 作品类型和分类 |
-| `timespanPattern(data)` | 制作日期和时间跨度 |
-| `dimensionsPattern(data)` | 尺寸（结构化格式） |
-| `materialsPattern(data)` | 材料和技术 |
-| `referencePattern(data)` | 地理位置和所有权历史 |
-| `statementPattern(data)` | 网络引用和描述 |
-| `digitalObjPattern(data, contentTypes)` | IIIF清单和数字对象 |
-| `iiifPattern()` | 从IIIF清单提取图像 |
-
 ## 支持的数据源
 
 该工具设计用于处理来自以下机构的Linked Art实现：
@@ -151,9 +186,9 @@ LinkedArtAnalyzer 类包含多个模式提取方法：
 
 ### 修改核心逻辑
 
-1. 核心分析逻辑在 `js/latool-core.js` (LinkedArtAnalyzer类)
-2. JSON-LD分析在 `js/jsonld-analyzer.js` (JsonLdAnalyzer类)
-3. 完整解析在 `js/complete-parser.js` (parseEntity函数)
+1. **Getty 库适配器**: `js/linked-art-adapter.js` - 封装 Getty 库功能
+2. **JSON-LD 分析**: `js/jsonld-analyzer.js` - 使用适配器的分析器
+3. **完整实体解析**: `js/complete-parser.js` - 使用适配器的递归解析器
 4. 修改后需刷新浏览器测试
 
 ### 修改UI组件

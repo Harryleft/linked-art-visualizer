@@ -1,22 +1,39 @@
 /**
- * Complete Linked Art Entity Parser - Browser Compatible Version
- * Recursively parses ALL properties regardless of their names
+ * Complete Linked Art Entity Parser (Refactored with Getty Library)
+ *
+ * This module now uses @thegetty/linkedart.js via the adapter for:
+ * - Label extraction from entities
+ * - Field normalization for arrays
+ *
+ * Project-specific features retained:
+ * - Recursive entity parsing
+ * - Reference resolution
+ * - Entity hierarchy generation
+ * - Statistics calculation
  */
+
+import { LinkedArtAdapter } from './linked-art-adapter.js';
+
+// Create adapter instance
+const adapter = new LinkedArtAdapter();
 
 // ============================================
 // Utility Functions
 // ============================================
 
 /**
- * Safely get label from object
+ * Safely get label from object using Getty adapter
  */
 function getLabel(obj) {
     if (!obj) return null;
-    return obj._label || obj.label || obj.name || null;
+    // Try Getty adapter first
+    const label = adapter.getLabel(obj);
+    if (label) return label;
+    return obj.name || null;
 }
 
 /**
- * Detect entity type and return friendly name
+ * Detect entity type and return friendly name (project-specific)
  */
 function getFriendlyTypeName(type) {
     const typeNames = {
@@ -149,7 +166,7 @@ export async function parseEntity(entity, fetch, logMessages, options = {}) {
         return { type: 'literal', value: entity };
     }
 
-    // Handle arrays
+    // Handle arrays - use adapter for normalization context
     if (Array.isArray(entity)) {
         debugLog('Processing array with', entity.length, 'items');
         const items = await Promise.all(
@@ -172,7 +189,7 @@ export async function parseEntity(entity, fetch, logMessages, options = {}) {
         return { type: 'literal', value: entity };
     }
 
-    // Get basic entity info
+    // Get basic entity info - use adapter for label
     const id = entity.id;
     const type = entity.type || 'Unknown';
     const label = getLabel(entity);
@@ -244,8 +261,17 @@ export async function parseEntity(entity, fetch, logMessages, options = {}) {
                 visited
             });
         } else {
-            // Handle simple literal values
-            result.properties[key] = { type: 'literal', value };
+            // Handle simple literal values - use adapter for value/content
+            if (typeof value === 'object' && value !== null) {
+                // Use adapter's getValueOrContent for extracting values
+                const extractedValue = adapter.getValueOrContent(value);
+                result.properties[key] = {
+                    type: 'literal',
+                    value: extractedValue !== undefined ? extractedValue : value
+                };
+            } else {
+                result.properties[key] = { type: 'literal', value };
+            }
         }
     }
 

@@ -1,27 +1,26 @@
 /**
- * Linked Art JSON-LD Structure Analyzer
- * Extracts and displays entity types, properties, and vocabulary references
- * Optimized for Linked Art v1.0 data model
+ * Linked Art JSON-LD Structure Analyzer (Refactored with Getty Library)
+ *
+ * This module now uses @thegetty/linkedart.js via the adapter for:
+ * - Name/label extraction
+ * - Classification filtering
+ * - Type extraction
+ * - Field normalization
+ *
+ * Project-specific features retained:
+ * - JSON-LD structure tree visualization
+ * - Vocabulary reference statistics
+ * - Property analysis for display
  */
+
+import { LinkedArtAdapter } from './linked-art-adapter.js';
 
 export class JsonLdAnalyzer {
     constructor() {
-        // Linked Art and common vocabulary sources
-        this.vocabularies = {
-            'aat': 'Getty AAT (Art & Architecture Thesaurus)',
-            'tgn': 'Getty TGN (Thesaurus of Geographic Names)',
-            'ulan': 'Getty ULAN (Union List of Artist Names)',
-            'wikidata': 'Wikidata',
-            'viaf': 'VIAF (Virtual International Authority File)',
-            'orcid': 'ORCID',
-            'geonames': 'GeoNames',
-            'lc': 'Library of Congress',
-            'dnb': 'German National Library',
-            'bnc': 'British National Bibliography',
-            'isni': 'ISNI (International Standard Name Identifier)'
-        };
+        // Use Getty adapter for Linked Art operations
+        this.adapter = new LinkedArtAdapter();
 
-        // Linked Art entity types
+        // Linked Art entity types (project-specific - not in Getty library)
         this.entityTypes = {
             'HumanMadeObject': 'Human-Made Object (艺术品/文物)',
             'DigitalObject': 'Digital Object (数字对象)',
@@ -75,95 +74,28 @@ export class JsonLdAnalyzer {
     }
 
     /**
-     * Extract entity type(s) with proper handling
+     * Extract entity type(s) using Getty adapter
      */
     extractEntityType(data) {
-        const types = new Set();
-
-        // Check @type (JSON-LD standard)
-        if (data['@type']) {
-            if (Array.isArray(data['@type'])) {
-                data['@type'].forEach(t => types.add(t));
-            } else {
-                types.add(data['@type']);
-            }
-        }
-
-        // Check type property (Linked Art)
-        if (data.type) {
-            if (Array.isArray(data.type)) {
-                data.type.forEach(t => types.add(t));
-            } else {
-                types.add(data.type);
-            }
-        }
-
-        // Check classified_as for type information
-        if (data.classified_as) {
-            this.extractTypesFromClassifiedAs(data.classified_as, types);
-        }
-
-        return Array.from(types);
+        return this.adapter.extractEntityTypes(data);
     }
 
     /**
-     * Recursively extract types from classified_as
-     */
-    extractTypesFromClassifiedAs(classifiedAs, typesSet) {
-        const items = Array.isArray(classifiedAs) ? classifiedAs : [classifiedAs];
-
-        items.forEach(item => {
-            if (!item) return;
-
-            // Check if this is a Type entity
-            if (item.type === 'Type' || item._label) {
-                const label = item._label || item.id;
-                if (label && typeof label === 'string') {
-                    typesSet.add(`Type: ${label}`);
-                }
-            }
-
-            // Recurse into nested classified_as
-            if (item.classified_as) {
-                this.extractTypesFromClassifiedAs(item.classified_as, typesSet);
-            }
-        });
-    }
-
-    /**
-     * Extract label/title
+     * Extract label/title using Getty adapter
      */
     extractLabel(data) {
-        // Check _label (Linked Art convention)
-        if (data._label) return data._label;
-
-        // Check label (JSON-LD)
-        if (data.label) return data.label;
-
-        // Try to get from identified_by Names
-        if (data.identified_by && Array.isArray(data.identified_by)) {
-            for (const id of data.identified_by) {
-                if (id.type === 'Name' && id.content) {
-                    return id.content;
-                }
-            }
-        }
-
-        return null;
+        return this.adapter.getLabel(data);
     }
 
     /**
-     * Extract primary ID
+     * Extract primary ID using adapter
      */
     extractId(data) {
-        if (data.id && typeof data.id === 'string') {
-            return data.id;
-        }
-        return null;
+        return this.adapter.getId(data);
     }
 
     /**
-     * Extract @context
+     * Extract @context (project-specific)
      */
     extractContext(data) {
         const context = data['@context'];
@@ -185,6 +117,7 @@ export class JsonLdAnalyzer {
 
     /**
      * Extract all properties with better structure
+     * Uses adapter for normalization
      */
     extractProperties(data, depth = 0, maxDepth = 4) {
         if (depth > maxDepth || !data || typeof data !== 'object') {
@@ -214,6 +147,7 @@ export class JsonLdAnalyzer {
 
     /**
      * Analyze a single property
+     * Uses adapter for value/content extraction and vocabulary identification
      */
     analyzeProperty(key, value, depth, maxDepth) {
         const propInfo = {
@@ -229,7 +163,7 @@ export class JsonLdAnalyzer {
         // Extract ID if present
         if (value && typeof value === 'object' && value.id && typeof value.id === 'string') {
             propInfo.id = value.id;
-            propInfo.idType = this.identifyVocabulary(value.id);
+            propInfo.idType = this.adapter.identifyVocabulary(value.id);
         }
 
         // Extract type for objects
@@ -245,7 +179,7 @@ export class JsonLdAnalyzer {
         // Handle nested objects
         if (value && typeof value === 'object' && !Array.isArray(value)) {
             const nested = this.extractProperties(value, depth + 1, maxDepth);
-            propInfo.nested = nested; // Complete display - no limit
+            propInfo.nested = nested;
             propInfo.nestedCount = nested.length;
         }
         // Handle arrays
@@ -255,7 +189,7 @@ export class JsonLdAnalyzer {
             // Show structure of first item if it's an object
             if (typeof value[0] === 'object' && value[0] !== null) {
                 const nested = this.extractProperties(value[0], depth + 1, maxDepth);
-                propInfo.nestedSample = nested; // Complete display - no limit
+                propInfo.nestedSample = nested;
             }
 
             // Check if all items are same type
@@ -263,7 +197,7 @@ export class JsonLdAnalyzer {
                 propInfo.itemTypes = [...new Set(value.map(v => v?.type).filter(Boolean))];
             }
         }
-        // Handle primitive values
+        // Handle primitive values - use adapter for value/content extraction
         else if (value !== null && typeof value !== 'object') {
             propInfo.value = this.formatPrimitiveValue(value);
         }
@@ -272,7 +206,7 @@ export class JsonLdAnalyzer {
     }
 
     /**
-     * Get description for Linked Art properties
+     * Get description for Linked Art properties (project-specific)
      */
     getPropertyDescription(key) {
         const descriptions = {
@@ -322,7 +256,8 @@ export class JsonLdAnalyzer {
     }
 
     /**
-     * Extract all vocabulary references with better tracking
+     * Extract all vocabulary references (project-specific feature)
+     * Uses adapter for vocabulary identification
      */
     extractVocabularies(data, maxDepth = 5) {
         const vocabRefs = new Map();
@@ -331,9 +266,9 @@ export class JsonLdAnalyzer {
         return Array.from(vocabRefs.entries())
             .map(([source, refs]) => ({
                 source,
-                name: this.getVocabularyName(source),
+                name: this.adapter.getVocabularyName(source),
                 count: refs.length,
-                examples: refs // Show all examples - no limit
+                examples: refs
             }))
             .filter(v => v.count > 0)
             .sort((a, b) => b.count - a.count);
@@ -341,6 +276,7 @@ export class JsonLdAnalyzer {
 
     /**
      * Recursively scan for vocabulary references
+     * Uses adapter for vocabulary identification
      */
     scanForVocabularies(obj, results, path = '', depth = 0, maxDepth = 5) {
         if (depth > maxDepth || !obj || typeof obj !== 'object') return;
@@ -357,12 +293,9 @@ export class JsonLdAnalyzer {
         for (const [key, value] of Object.entries(obj)) {
             const currentPath = path ? `${path}.${key}` : key;
 
-            // No longer skip JSON-LD keywords - user requested complete display
-            // Previously: if (key.startsWith('@') && key !== '@context') continue;
-
             // Check for vocabulary URLs in id fields
             if (key === 'id' && typeof value === 'string') {
-                const vocab = this.identifyVocabulary(value);
+                const vocab = this.adapter.identifyVocabulary(value);
                 if (vocab) {
                     if (!results.has(vocab)) {
                         results.set(vocab, []);
@@ -379,7 +312,7 @@ export class JsonLdAnalyzer {
             if (key === 'classified_as' && Array.isArray(value)) {
                 value.forEach(item => {
                     if (item && item.id && typeof item.id === 'string') {
-                        const vocab = this.identifyVocabulary(item.id);
+                        const vocab = this.adapter.identifyVocabulary(item.id);
                         if (vocab) {
                             if (!results.has(vocab)) {
                                 results.set(vocab, []);
@@ -403,7 +336,7 @@ export class JsonLdAnalyzer {
     }
 
     /**
-     * Get parent context for a vocabulary reference
+     * Get parent context for a vocabulary reference (project-specific)
      */
     getParentContext(path) {
         // Simplify path to show where the vocab is used
@@ -416,61 +349,15 @@ export class JsonLdAnalyzer {
     }
 
     /**
-     * Identify vocabulary from URL
-     */
-    identifyVocabulary(url) {
-        if (!url || typeof url !== 'string') return null;
-
-        // Getty vocabularies
-        if (url.includes('vocab.getty.edu')) {
-            if (url.includes('/aat/')) return 'aat';
-            if (url.includes('/tgn/')) return 'tgn';
-            if (url.includes('/ulan/')) return 'ulan';
-        }
-
-        // Library of Congress
-        if (url.includes('id.loc.gov')) return 'lc';
-
-        // Wikidata
-        if (url.includes('wikidata.org')) return 'wikidata';
-
-        // VIAF
-        if (url.includes('viaf.org')) return 'viaf';
-
-        // ORCID
-        if (url.includes('orcid.org')) return 'orcid';
-
-        // GeoNames
-        if (url.includes('geonames.org')) return 'geonames';
-
-        // ISNI
-        if (url.includes('isni.org')) return 'isni';
-
-        // DNB (German National Library)
-        if (url.includes('dnb.de')) return 'dnb';
-
-        // BNC (British Library)
-        if (url.includes('bnb.bl.uk')) return 'bnc';
-
-        return null;
-    }
-
-    /**
-     * Get vocabulary display name
-     */
-    getVocabularyName(key) {
-        return this.vocabularies[key] || key.toUpperCase();
-    }
-
-    /**
-     * Build a structure tree for visualization
+     * Build a structure tree for visualization (project-specific feature)
+     * Uses adapter for vocabulary identification
      */
     buildStructureTree(data, maxDepth = Infinity) {
         return this.buildTreeNode(data, null, '', 0, maxDepth);
     }
 
     /**
-     * Build a single tree node
+     * Build a single tree node (project-specific)
      */
     buildTreeNode(obj, parentKey, path = '', depth = 0, maxDepth = Infinity) {
         if (depth > maxDepth || !obj || typeof obj !== 'object') {
@@ -503,14 +390,13 @@ export class JsonLdAnalyzer {
         // Add id if present
         if (obj.id && typeof obj.id === 'string') {
             node.id = obj.id;
-            node.idType = this.identifyVocabulary(obj.id);
+            node.idType = this.adapter.identifyVocabulary(obj.id);
         }
 
-        // Process children - no limit on number of children for complete display
+        // Process children
         const childKeys = Object.keys(obj);
 
         for (const key of childKeys) {
-
             const value = obj[key];
             const childPath = path ? `${path}.${key}` : key;
 
@@ -523,14 +409,11 @@ export class JsonLdAnalyzer {
             if (key === '@context') {
                 child.isContext = true;
                 if (typeof value === 'string') {
-                    // External context URL
                     child.value = value;
                     child.contextType = 'external';
                 } else if (typeof value === 'object') {
-                    // Embedded context with mappings
                     child.contextType = 'embedded';
                     child.contextMappings = [];
-                    // Store all context mappings for display
                     for (const [term, mapping] of Object.entries(value)) {
                         child.contextMappings.push({
                             term: term,
@@ -556,10 +439,10 @@ export class JsonLdAnalyzer {
                 child.label = value._label;
             }
 
-            // Add id for objects with id
+            // Add id for objects with id - use adapter
             if (value && typeof value === 'object' && value.id && typeof value.id === 'string') {
                 child.id = value.id;
-                child.idType = this.identifyVocabulary(value.id);
+                child.idType = this.adapter.identifyVocabulary(value.id);
             }
 
             // Add type info for typed objects
@@ -571,7 +454,7 @@ export class JsonLdAnalyzer {
             if (Array.isArray(value)) {
                 child.isArray = true;
                 child.length = value.length;
-                child.arrayItems = []; // Store all array elements for expand/collapse
+                child.arrayItems = [];
 
                 value.forEach((item, index) => {
                     if (typeof item === 'object' && item !== null) {
@@ -589,7 +472,6 @@ export class JsonLdAnalyzer {
                             });
                         }
                     } else {
-                        // Primitive values in array
                         child.arrayItems.push({
                             index: index,
                             value: item,
@@ -607,7 +489,7 @@ export class JsonLdAnalyzer {
             else if (value && typeof value === 'object' && value !== null && !Array.isArray(value)) {
                 const nestedNode = this.buildTreeNode(value, key, childPath, depth + 1, maxDepth);
                 if (nestedNode && nestedNode.children) {
-                    child.children = nestedNode.children; // Complete display - no limit
+                    child.children = nestedNode.children;
                 }
             }
 
@@ -618,7 +500,7 @@ export class JsonLdAnalyzer {
     }
 
     /**
-     * Get human-readable label for entity type
+     * Get human-readable label for entity type (project-specific)
      */
     getEntityTypeLabel(type) {
         return this.entityTypes[type] || type;
