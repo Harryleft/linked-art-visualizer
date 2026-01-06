@@ -24,3 +24,9 @@ discussion-*.md
 # Temporary files
 *.tmp
 analysis.txt
+nul
+
+# Test results
+test-results/
+playwright-report/
+playwright/.cache/

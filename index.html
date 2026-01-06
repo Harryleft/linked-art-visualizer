@@ -14,9 +14,9 @@
                 <h1 class="title" data-i18n="title">Linked Art Analysis Tool</h1>
                 <p class="subtitle" data-i18n="subtitle">Analyze and explore cultural heritage data from museum collections APIs</p>
             </div>
-            <div class="lang-switch">
-                <button class="lang-btn" data-lang="en" title="English">EN</button>
-                <button class="lang-btn" data-lang="zh" title="中文">中文</button>
+            <div class="lang-switch" data-testid="lang-switch">
+                <button class="lang-btn" data-lang="en" title="English" data-testid="lang-toggle">EN</button>
+                <button class="lang-btn" data-lang="zh" title="中文" data-testid="lang-toggle-zh">中文</button>
             </div>
         </header>
 
@@ -37,12 +37,13 @@
                             type="url"
                             id="url-input"
                             class="url-input"
+                            data-testid="url-input"
                             data-i18n-placeholder="urlPlaceholder"
                             placeholder="https://lux.collections.yale.edu/data/object/..."
                             autocomplete="off"
                             spellcheck="false"
                         >
-                        <button id="clear-btn" class="clear-btn" data-i18n-title="clear" title="Clear input">
+                        <button id="clear-btn" class="clear-btn" data-testid="clear-btn" data-i18n-title="clear" title="Clear input">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -56,7 +57,7 @@
 
                 <!-- Action Buttons -->
                 <div class="actions">
-                    <button id="analyze-btn" class="btn btn-primary" disabled>
+                    <button id="analyze-btn" class="btn btn-primary" data-testid="analyze-btn" disabled>
                         <span class="btn-text" data-i18n="analyze">Analyze</span>
                         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="9 18 15 12 9 6"></polyline>
@@ -134,7 +135,7 @@
                         <!-- Search -->
                         <div class="complete-dashboard">
                             <div class="complete-search">
-                                <input type="text" id="complete-search" data-i18n-placeholder="searchProperties" placeholder="Search properties..." class="search-input">
+                                <input type="text" id="complete-search" data-testid="complete-search" data-i18n-placeholder="searchProperties" placeholder="Search properties..." class="search-input">
                             </div>
                         </div>
 
