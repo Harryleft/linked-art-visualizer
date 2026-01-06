@@ -31,8 +31,7 @@ function getLabel(obj) {
     if (label) return label;
     // Fallback to name
     if (obj.name) return obj.name;
-    // Fallback to type (e.g., "Name", "LinguisticObject")
-    if (obj.type) return obj.type;
+    // Return null if no label found - UI will handle gracefully
     return null;
 }
 
