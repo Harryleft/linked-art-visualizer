@@ -117,15 +117,20 @@ export class LinkedArtAdapter {
      * Get label - tries multiple sources
      */
     getLabel(obj) {
-        // Try Getty's primary name first
+        if (!obj) return null;
+
+        // Fallback to _label first (most common in Linked Art)
+        if (obj._label) return obj._label;
+
+        // Try Getty's primary name for identified_by structures
         const primaryName = getPrimaryName(obj);
         if (primaryName) return primaryName;
 
-        // Fallback to _label
-        if (obj._label) return obj._label;
-
         // Fallback to label
         if (obj.label) return obj.label;
+
+        // Fallback to name
+        if (obj.name) return obj.name;
 
         return null;
     }
