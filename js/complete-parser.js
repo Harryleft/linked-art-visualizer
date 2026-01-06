@@ -29,7 +29,11 @@ function getLabel(obj) {
     // Try Getty adapter first
     const label = adapter.getLabel(obj);
     if (label) return label;
-    return obj.name || null;
+    // Fallback to name
+    if (obj.name) return obj.name;
+    // Fallback to type (e.g., "Name", "LinguisticObject")
+    if (obj.type) return obj.type;
+    return null;
 }
 
 /**

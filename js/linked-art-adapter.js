@@ -123,8 +123,11 @@ export class LinkedArtAdapter {
         if (obj._label) return obj._label;
 
         // Try Getty's primary name for identified_by structures
+        // Note: getPrimaryName returns "Unknown" string when not found
         const primaryName = getPrimaryName(obj);
-        if (primaryName) return primaryName;
+        if (primaryName && primaryName !== 'Unknown' && primaryName !== 'unknown') {
+            return primaryName;
+        }
 
         // Fallback to label
         if (obj.label) return obj.label;
