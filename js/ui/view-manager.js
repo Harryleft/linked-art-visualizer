@@ -160,7 +160,7 @@ export class ViewManager {
         let html = '';
 
         node.children.forEach(child => {
-            const hasVocab = child.idType || (child.value && this.jsonldAnalyzer.identifyVocabulary(child.value));
+            const hasVocab = child.idType || (child.value && this.jsonldAnalyzer.adapter.identifyVocabulary(child.value));
             const vocabClass = hasVocab ? ' jsonld-tree-vocab' : '';
 
             html += `<div class="jsonld-tree-node ${depth === 0 ? 'root' : ''}">`;
@@ -208,7 +208,7 @@ export class ViewManager {
             }
 
             if (child.id) {
-                const vocab = child.idType || this.jsonldAnalyzer.identifyVocabulary(child.id);
+                const vocab = child.idType || this.jsonldAnalyzer.adapter.identifyVocabulary(child.id);
                 html += `<span class="jsonld-tree-value"> = <a href="${child.id}" target="_blank" rel="noopener">"${this.escapeHtml(child.id)}"</a></span>`;
                 if (vocab) {
                     html += `<span class="jsonld-tree-vocab"> [${vocab.toUpperCase()}]</span>`;
@@ -253,7 +253,7 @@ export class ViewManager {
     buildTreeNodeHtml(node, depth) {
         let html = `<div class="jsonld-tree-node">`;
 
-        const hasVocab = node.idType || (node.value && this.jsonldAnalyzer.identifyVocabulary(node.value));
+        const hasVocab = node.idType || (node.value && this.jsonldAnalyzer.adapter.identifyVocabulary(node.value));
         const vocabClass = hasVocab ? ' jsonld-tree-vocab' : '';
 
         html += `<span class="jsonld-tree-key${vocabClass}">${node.key}</span>`;
