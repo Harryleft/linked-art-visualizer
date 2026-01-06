@@ -3,6 +3,8 @@
  */
 
 import { parseEntity, getEntityHierarchy, getPropertyByPath } from '../complete-parser.js';
+import { escapeHtml, debounce, EventTracker } from '../utils/helpers.js';
+import { CONFIG } from '../constants.js';
 
 export class CompleteEntityView {
     constructor(elements, languageManager) {
@@ -10,24 +12,50 @@ export class CompleteEntityView {
         this.t = languageManager.t.bind(languageManager);
         this.rawJsonData = null;
         this.parsedEntity = null;
+        // Track event listeners for cleanup
+        this.eventTracker = new EventTracker();
     }
 
     init() {
-        // Search
-        this.elements.completeSearch.addEventListener('input', () => {
-            this.filterPropertyGrid(this.elements.completeSearch.value);
-        });
+        // Search with debounce
+        const debouncedFilter = debounce((value) => {
+            this.filterPropertyGrid(value);
+        }, CONFIG.SEARCH_DEBOUNCE_MS);
+        this.eventTracker.add(
+            this.elements.completeSearch,
+            'input',
+            () => debouncedFilter(this.elements.completeSearch.value)
+        );
 
         // Close modal button
-        this.elements.closeModalBtn.addEventListener('click', () => this.closeModal());
-        this.elements.detailModal.querySelector('.modal-overlay').addEventListener('click', () => this.closeModal());
+        this.eventTracker.add(
+            this.elements.closeModalBtn,
+            'click',
+            () => this.closeModal()
+        );
+        this.eventTracker.add(
+            this.elements.detailModal.querySelector('.modal-overlay'),
+            'click',
+            () => this.closeModal()
+        );
 
         // ESC key to close modal
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                this.closeModal();
+        this.eventTracker.add(
+            document,
+            'keydown',
+            (e) => {
+                if (e.key === 'Escape') {
+                    this.closeModal();
+                }
             }
-        });
+        );
+    }
+
+    /**
+     * Cleanup event listeners
+     */
+    destroy() {
+        this.eventTracker.removeAll();
     }
 
     async display(rawData) {
@@ -143,8 +171,8 @@ export class CompleteEntityView {
                 html += `<span class="tree-toggle expanded">▼</span>`;
             }
             html += `<span class="tree-key">${node.entityType || 'Entity'}</span>`;
-            if (node.label) html += `<span class="tree-value">"${this.escapeHtml(node.label)}"</span>`;
-            if (node.id) html += `<span class="tree-value"><a href="${node.id}" target="_blank">${this.escapeHtml(node.id.substring(0, 60))}</a></span>`;
+            if (node.label) html += `<span class="tree-value">"${escapeHtml(node.label)}"</span>`;
+            if (node.id) html += `<span class="tree-value"><a href="${node.id}" target="_blank">${escapeHtml(node.id.substring(0, 60))}</a></span>`;
             if (node._truncated) html += `<span class="tree-type">[truncated]</span>`;
             html += `</div>`;
             if (hasChildren) {
@@ -177,7 +205,7 @@ export class CompleteEntityView {
                     html += `<span class="tree-key">[${index}]</span>`;
                     if (item.type === 'entity') {
                         html += `<span class="tree-type">${item.entityType || item.type}</span>`;
-                        if (item.label) html += `<span class="tree-value">"${this.escapeHtml(item.label)}"</span>`;
+                        if (item.label) html += `<span class="tree-value">"${escapeHtml(item.label)}"</span>`;
                     } else if (item.type === 'array') {
                         html += `<span class="tree-type">array[${item.items?.length || 0}]</span>`;
                     }
@@ -197,7 +225,7 @@ export class CompleteEntityView {
             const value = node.value === null ? 'null' : JSON.stringify(node.value);
             html += `<div class="tree-node">`;
             html += `<div class="tree-header">`;
-            html += `<span class="tree-value">${this.escapeHtml(String(value))}</span>`;
+            html += `<span class="tree-value">${escapeHtml(String(value))}</span>`;
             html += `</div></div>`;
         }
 
@@ -211,25 +239,25 @@ export class CompleteEntityView {
             (value.type === 'entity' && value.properties && Object.keys(value.properties).length > 0) ||
             (value.type === 'array' && value.items && value.items.length > 0);
 
-        let html = `<div class="tree-node" data-path="${this.escapeHtml(currentPath)}">`;
+        let html = `<div class="tree-node" data-path="${escapeHtml(currentPath)}">`;
         html += `<div class="tree-header">`;
 
         // Add click handler for nodes with children
         if (hasChildren && (value.type === 'entity' || value.type === 'array')) {
             html += `<span class="tree-toggle">▶</span>`;
-            html += `<span class="tree-key tree-node-clickable" data-node-path="${this.escapeHtml(currentPath)}">${this.escapeHtml(key)}</span>`;
+            html += `<span class="tree-key tree-node-clickable" data-node-path="${escapeHtml(currentPath)}">${escapeHtml(key)}</span>`;
         } else {
-            html += `<span class="tree-key">${this.escapeHtml(key)}</span>`;
+            html += `<span class="tree-key">${escapeHtml(key)}</span>`;
         }
 
         if (value.type === 'entity') {
-            if (value.label) html += `<span class="tree-value">"${this.escapeHtml(value.label)}"</span>`;
+            if (value.label) html += `<span class="tree-value">"${escapeHtml(value.label)}"</span>`;
             html += `<span class="tree-type">${value.entityType}</span>`;
         } else if (value.type === 'array') {
             html += `<span class="tree-type">array[${value.items?.length || 0}]</span>`;
         } else if (value.type === 'literal') {
             const strValue = value.value === null ? 'null' : String(value.value).substring(0, 50);
-            html += `<span class="tree-value">: ${this.escapeHtml(strValue)}</span>`;
+            html += `<span class="tree-value">: ${escapeHtml(strValue)}</span>`;
         }
 
         html += `</div>`;
@@ -243,19 +271,19 @@ export class CompleteEntityView {
             } else if (value.type === 'array') {
                 value.items?.forEach((item, index) => {
                     const itemPath = `${currentPath}[${index}]`;
-                    html += `<div class="tree-node" data-path="${this.escapeHtml(itemPath)}">`;
+                    html += `<div class="tree-node" data-path="${escapeHtml(itemPath)}">`;
                     html += `<div class="tree-header">`;
 
                     if (item.type === 'entity' || item.type === 'array' || (item.properties && Object.keys(item.properties).length > 0)) {
                         html += `<span class="tree-toggle">▶</span>`;
-                        html += `<span class="tree-key tree-node-clickable" data-node-path="${this.escapeHtml(itemPath)}">[${index}]</span>`;
+                        html += `<span class="tree-key tree-node-clickable" data-node-path="${escapeHtml(itemPath)}">[${index}]</span>`;
                     } else {
                         html += `<span class="tree-key">[${index}]</span>`;
                     }
 
                     if (item.type === 'entity') {
                         html += `<span class="tree-type">${item.entityType}</span>`;
-                        if (item.label) html += `<span class="tree-value">"${this.escapeHtml(item.label)}"</span>`;
+                        if (item.label) html += `<span class="tree-value">"${escapeHtml(item.label)}"</span>`;
                     } else if (item.type === 'array') {
                         html += `<span class="tree-type">array[${item.items?.length || 0}]</span>`;
                     }
@@ -269,17 +297,17 @@ export class CompleteEntityView {
                         } else if (item.type === 'array') {
                             item.items?.forEach((subItem, subIndex) => {
                                 const subItemPath = `${itemPath}[${subIndex}]`;
-                                html += `<div class="tree-node" data-path="${this.escapeHtml(subItemPath)}">`;
+                                html += `<div class="tree-node" data-path="${escapeHtml(subItemPath)}">`;
                                 html += `<div class="tree-header">`;
                                 if (subItem.type === 'entity' || subItem.type === 'array') {
                                     html += `<span class="tree-toggle">▶</span>`;
-                                    html += `<span class="tree-key tree-node-clickable" data-node-path="${this.escapeHtml(subItemPath)}">[${subIndex}]</span>`;
+                                    html += `<span class="tree-key tree-node-clickable" data-node-path="${escapeHtml(subItemPath)}">[${subIndex}]</span>`;
                                 } else {
                                     html += `<span class="tree-key">[${subIndex}]</span>`;
                                 }
                                 if (subItem.type === 'entity') {
                                     html += `<span class="tree-type">${subItem.entityType}</span>`;
-                                    if (subItem.label) html += `<span class="tree-value">"${this.escapeHtml(subItem.label)}"</span>`;
+                                    if (subItem.label) html += `<span class="tree-value">"${escapeHtml(subItem.label)}"</span>`;
                                 } else if (subItem.type === 'array') {
                                     html += `<span class="tree-type">array[${subItem.items?.length || 0}]</span>`;
                                 }
@@ -357,12 +385,6 @@ export class CompleteEntityView {
         if (this.parsedEntity) {
             this.renderPropertyGrid(this.parsedEntity);
         }
-    }
-
-    escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
     }
 
     showLoading() {

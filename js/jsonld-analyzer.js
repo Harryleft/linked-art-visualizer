@@ -14,6 +14,7 @@
  */
 
 import { LinkedArtAdapter } from './linked-art-adapter.js';
+import { CONFIG } from './constants.js';
 
 export class JsonLdAnalyzer {
     constructor() {
@@ -108,7 +109,7 @@ export class JsonLdAnalyzer {
         if (typeof context === 'object') {
             return {
                 type: 'embedded',
-                terms: Object.keys(context).slice(0, 15)
+                terms: Object.keys(context).slice(0, CONFIG.MAX_CONTEXT_TERMS)
             };
         }
 

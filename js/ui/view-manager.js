@@ -2,6 +2,9 @@
  * View Manager - Handles view switching (Standard/JSON-LD/Complete)
  */
 
+import { escapeHtml, truncate } from '../utils/helpers.js';
+import { CONFIG } from '../constants.js';
+
 export class ViewManager {
     constructor(elements, jsonldAnalyzer, languageManager) {
         this.elements = elements;
@@ -93,7 +96,7 @@ export class ViewManager {
 
                 let labelHtml = '';
                 if (example.label) {
-                    labelHtml = `<div class="jsonld-vocab-label">🏷️ ${this.escapeHtml(example.label)}</div>`;
+                    labelHtml = `<div class="jsonld-vocab-label">🏷️ ${escapeHtml(example.label)}</div>`;
                 }
 
                 exampleDiv.innerHTML = `
@@ -180,7 +183,7 @@ export class ViewManager {
                         html += `<span class="jsonld-tree-key">[${arrayItem.index}]</span>`;
 
                         if (arrayItem.isPrimitive) {
-                            html += `<span class="jsonld-tree-value">: ${this.escapeHtml(String(arrayItem.value))}</span>`;
+                            html += `<span class="jsonld-tree-value">: ${escapeHtml(String(arrayItem.value))}</span>`;
                         } else if (arrayItem.node && arrayItem.node.children) {
                             // Recursively render nested object children
                             arrayItem.node.children.forEach(nestedChild => {
@@ -200,16 +203,16 @@ export class ViewManager {
             }
 
             if (child.label) {
-                html += `<span class="jsonld-tree-label"> "${this.escapeHtml(child.label)}"</span>`;
+                html += `<span class="jsonld-tree-label"> "${escapeHtml(child.label)}"</span>`;
             }
 
             if (child.value && !child.id && !child.isContext) {
-                html += `<span class="jsonld-tree-value"> = "${this.escapeHtml(child.value)}"</span>`;
+                html += `<span class="jsonld-tree-value"> = "${escapeHtml(child.value)}"</span>`;
             }
 
             if (child.id) {
                 const vocab = child.idType || this.jsonldAnalyzer.adapter.identifyVocabulary(child.id);
-                html += `<span class="jsonld-tree-value"> = <a href="${child.id}" target="_blank" rel="noopener">"${this.escapeHtml(child.id)}"</a></span>`;
+                html += `<span class="jsonld-tree-value"> = <a href="${child.id}" target="_blank" rel="noopener">"${escapeHtml(child.id)}"</a></span>`;
                 if (vocab) {
                     html += `<span class="jsonld-tree-vocab"> [${vocab.toUpperCase()}]</span>`;
                 }
@@ -218,7 +221,7 @@ export class ViewManager {
             if (child.isContext) {
                 if (child.contextType === 'external') {
                     // External context URL
-                    html += `<span class="jsonld-tree-context"> = <a href="${this.escapeHtml(child.value)}" target="_blank" rel="noopener">"${this.escapeHtml(child.value)}"</a></span>`;
+                    html += `<span class="jsonld-tree-context"> = <a href="${escapeHtml(child.value)}" target="_blank" rel="noopener">"${escapeHtml(child.value)}"</a></span>`;
                 } else if (child.contextType === 'embedded' && child.contextMappings) {
                     // Embedded context with mappings - show as expandable list
                     html += `<span class="jsonld-tree-toggle">▶</span>`;
@@ -227,12 +230,12 @@ export class ViewManager {
                     child.contextMappings.forEach(mapping => {
                         html += `<div class="jsonld-tree-node">`;
                         html += `<span class="jsonld-tree-key">${mapping.term}</span>`;
-                        html += `<span class="jsonld-tree-value"> → ${this.escapeHtml(mapping.mapping)}</span>`;
+                        html += `<span class="jsonld-tree-value"> → ${escapeHtml(mapping.mapping)}</span>`;
                         html += `</div>`;
                     });
                     html += `</div>`;
                 } else {
-                    html += `<span class="jsonld-tree-context"> = ${this.escapeHtml(String(child.value))}</span>`;
+                    html += `<span class="jsonld-tree-context"> = ${escapeHtml(String(child.value))}</span>`;
                 }
             }
 
@@ -272,7 +275,7 @@ export class ViewManager {
                     html += `<span class="jsonld-tree-key">[${arrayItem.index}]</span>`;
 
                     if (arrayItem.isPrimitive) {
-                        html += `<span class="jsonld-tree-value">: ${this.escapeHtml(String(arrayItem.value))}</span>`;
+                        html += `<span class="jsonld-tree-value">: ${escapeHtml(String(arrayItem.value))}</span>`;
                     } else if (arrayItem.node && arrayItem.node.children) {
                         // Recursively render nested object children
                         arrayItem.node.children.forEach(nestedChild => {
@@ -292,15 +295,15 @@ export class ViewManager {
         }
 
         if (node.label) {
-            html += `<span class="jsonld-tree-label"> "${this.escapeHtml(node.label)}"</span>`;
+            html += `<span class="jsonld-tree-label"> "${escapeHtml(node.label)}"</span>`;
         }
 
         if (node.value && !node.id) {
-            html += `<span class="jsonld-tree-value"> = "${this.escapeHtml(String(node.value))}"</span>`;
+            html += `<span class="jsonld-tree-value"> = "${escapeHtml(String(node.value))}"</span>`;
         }
 
         if (node.id) {
-            html += `<span class="jsonld-tree-value"> = <a href="${node.id}" target="_blank" rel="noopener">"${this.escapeHtml(node.id)}"</a></span>`;
+            html += `<span class="jsonld-tree-value"> = <a href="${node.id}" target="_blank" rel="noopener">"${escapeHtml(node.id)}"</a></span>`;
             if (node.idType) {
                 html += `<span class="jsonld-tree-vocab"> [${node.idType.toUpperCase()}]</span>`;
             }
@@ -308,11 +311,5 @@ export class ViewManager {
 
         html += `</div>`;
         return html;
-    }
-
-    escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
     }
 }
