@@ -1,5 +1,6 @@
 /**
  * Main UI Controller - Coordinates all UI modules
+ * Refactored with modular architecture for better maintainability
  */
 
 import { JsonLdAnalyzer } from '../jsonld-analyzer.js';
@@ -7,59 +8,53 @@ import { LanguageManager } from './language-manager.js';
 import { InputHandler } from './input-handler.js';
 import { ViewManager } from './view-manager.js';
 import { CompleteEntityView } from './complete-entity-view.js';
-import { fetchWithTimeout } from '../utils/helpers.js';
-import { CONFIG } from '../constants.js';
+import { DOMManager } from './dom-manager.js';
+import { UIStateManager } from './ui-state-manager.js';
+import { APIService } from './api-service.js';
 
 export class UIController {
     constructor() {
         this.jsonldAnalyzer = new JsonLdAnalyzer();
+        this.apiService = new APIService();
         this.currentUrl = '';
         this.rawJsonData = null;
 
-        this.initElements();
+        this.initDOM();
         this.initModules();
         this.attachEventListeners();
     }
 
-    initElements() {
-        // Input elements
-        this.urlInput = document.getElementById('url-input');
-        this.clearBtn = document.getElementById('clear-btn');
-        this.analyzeBtn = document.getElementById('analyze-btn');
-        this.cancelBtn = document.getElementById('cancel-btn');
+    /**
+     * Initialize DOM elements
+     */
+    initDOM() {
+        this.domManager = new DOMManager();
 
-        // Display elements
-        this.loading = document.getElementById('loading');
-        this.error = document.getElementById('error');
-        this.errorMessage = document.getElementById('error-message');
-        this.results = document.getElementById('results');
+        // Verify all elements exist
+        const verification = this.domManager.verifyElements();
+        if (!verification.valid) {
+            console.warn('Missing DOM elements:', verification.missing);
+        }
 
-        // JSON-LD view elements
-        const jsonldElements = {
-            jsonldEntityType: document.getElementById('jsonld-entity-type'),
-            jsonldPropertyCount: document.getElementById('jsonld-property-count'),
-            jsonldVocabSources: document.getElementById('jsonld-vocab-sources'),
-            jsonldVocabList: document.getElementById('jsonld-vocab-list'),
-            jsonldTree: document.getElementById('jsonld-tree')
-        };
+        // Get element collections
+        const inputElements = this.domManager.getInputElements();
+        const stateElements = this.domManager.getStateElements();
 
-        // Complete Entity view elements
-        const completeElements = {
-            completeSearch: document.getElementById('complete-search'),
-            propertyGrid: document.getElementById('property-grid'),
-            detailModal: document.getElementById('detail-modal'),
-            modalTitle: document.getElementById('modal-title'),
-            modalBody: document.getElementById('modal-body'),
-            modalBreadcrumb: document.getElementById('modal-breadcrumb'),
-            closeModalBtn: document.getElementById('close-modal'),
-            loading: this.loading
-        };
-
-        this.jsonldElements = jsonldElements;
-        this.completeElements = completeElements;
+        // Store references
+        this.urlInput = inputElements.urlInput;
+        this.clearBtn = inputElements.clearBtn;
+        this.analyzeBtn = inputElements.analyzeBtn;
+        this.cancelBtn = inputElements.cancelBtn;
     }
 
+    /**
+     * Initialize all modules
+     */
     initModules() {
+        // State Manager
+        const stateElements = this.domManager.getStateElements();
+        this.stateManager = new UIStateManager(stateElements);
+
         // Language Manager
         this.languageManager = new LanguageManager();
         this.languageManager.init(document.querySelectorAll('.lang-btn'));
@@ -74,16 +69,20 @@ export class UIController {
         this.inputHandler.onAnalyze((url) => this.analyze(url));
 
         // View Manager
+        const jsonldElements = this.domManager.getJsonLdElements();
         this.viewManager = new ViewManager(
-            this.jsonldElements,
+            jsonldElements,
             this.jsonldAnalyzer,
             this.languageManager
         );
         this.viewManager.init();
 
         // Complete Entity View
+        const completeElements = this.domManager.getCompleteElements();
+        // Add loading reference
+        completeElements.loading = stateElements.loading;
         this.completeEntityView = new CompleteEntityView(
-            this.completeElements,
+            completeElements,
             this.languageManager
         );
         this.completeEntityView.init();
@@ -92,10 +91,17 @@ export class UIController {
         window.addEventListener('view-changed', (e) => this.onViewChanged(e.detail.view));
     }
 
+    /**
+     * Attach event listeners
+     */
     attachEventListeners() {
         this.cancelBtn.addEventListener('click', () => this.cancel());
     }
 
+    /**
+     * Handle view changes
+     * @param {string} view - The view to switch to
+     */
     onViewChanged(view) {
         if (view === 'jsonld' && this.rawJsonData) {
             this.viewManager.displayJsonLdStructure(this.rawJsonData);
@@ -106,69 +112,49 @@ export class UIController {
         }
     }
 
+    /**
+     * Analyze Linked Art data from URL
+     * @param {string} url - The URL to analyze
+     */
     async analyze(url) {
-        this.showLoading();
-        this.hideResults();
-        this.hideError();
+        this.stateManager.setLoading();
 
         try {
-            // Use local CORS proxy for external URLs in development
-            let fetchUrl = url;
-            const isDev = import.meta.env.DEV;
-            if (isDev && (url.startsWith('http://') || url.startsWith('https://'))) {
-                // Use local Vite proxy for development
-                fetchUrl = `/cors-proxy?url=${encodeURIComponent(url)}`;
-            }
+            // Fetch data using API service
+            const rawData = await this.apiService.fetchLinkedArtData(url);
 
-            // Fetch raw JSON data with timeout
-            const response = await fetchWithTimeout(fetchUrl, {}, CONFIG.FETCH_TIMEOUT_MS);
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-            }
-
-            const rawData = await response.json();
+            // Store data
             this.rawJsonData = rawData;
             this.viewManager.setRawData(rawData);
 
-            this.hideLoading();
-            this.showResults();
+            // Show results
+            this.stateManager.setSuccess();
 
             // Display JSON-LD view by default
             this.viewManager.displayJsonLdStructure(rawData);
 
         } catch (error) {
-            this.hideLoading();
-            this.showError(error.message);
+            this.stateManager.setError(error.message);
         }
     }
 
+    /**
+     * Cancel current operation
+     */
     cancel() {
-        this.hideLoading();
+        this.stateManager.hideLoading();
     }
 
-    showResults() {
-        this.results.classList.remove('hidden');
-    }
-
-    hideResults() {
-        this.results.classList.add('hidden');
-    }
-
-    showError(message) {
-        this.errorMessage.textContent = message;
-        this.error.classList.remove('hidden');
-    }
-
-    hideError() {
-        this.error.classList.add('hidden');
-    }
-
-    showLoading() {
-        this.loading.classList.remove('hidden');
-    }
-
-    hideLoading() {
-        this.loading.classList.add('hidden');
+    /**
+     * Get current state (for testing/debugging)
+     * @returns {Object} Current state
+     */
+    getState() {
+        return {
+            currentUrl: this.currentUrl,
+            hasRawData: this.rawJsonData !== null,
+            apiServiceMode: this.apiService.isDevelopment() ? 'development' : 'production'
+        };
     }
 }
 
