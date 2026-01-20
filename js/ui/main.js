@@ -112,8 +112,17 @@ export class UIController {
         try {
             console.log('[UI] Fetching data from:', url);
 
+            // Use local CORS proxy for external URLs in development
+            let fetchUrl = url;
+            const isDev = import.meta.env.DEV;
+            if (isDev && (url.startsWith('http://') || url.startsWith('https://'))) {
+                // Use local Vite proxy for development
+                fetchUrl = `/cors-proxy?url=${encodeURIComponent(url)}`;
+                console.log('[UI] Using local CORS proxy:', fetchUrl);
+            }
+
             // Fetch raw JSON data
-            const response = await fetch(url);
+            const response = await fetch(fetchUrl);
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
