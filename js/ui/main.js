@@ -7,6 +7,8 @@ import { LanguageManager } from './language-manager.js';
 import { InputHandler } from './input-handler.js';
 import { ViewManager } from './view-manager.js';
 import { CompleteEntityView } from './complete-entity-view.js';
+import { fetchWithTimeout } from '../utils/helpers.js';
+import { CONFIG } from '../constants.js';
 
 export class UIController {
     constructor() {
@@ -110,25 +112,21 @@ export class UIController {
         this.hideError();
 
         try {
-            console.log('[UI] Fetching data from:', url);
-
             // Use local CORS proxy for external URLs in development
             let fetchUrl = url;
             const isDev = import.meta.env.DEV;
             if (isDev && (url.startsWith('http://') || url.startsWith('https://'))) {
                 // Use local Vite proxy for development
                 fetchUrl = `/cors-proxy?url=${encodeURIComponent(url)}`;
-                console.log('[UI] Using local CORS proxy:', fetchUrl);
             }
 
-            // Fetch raw JSON data
-            const response = await fetch(fetchUrl);
+            // Fetch raw JSON data with timeout
+            const response = await fetchWithTimeout(fetchUrl, {}, CONFIG.FETCH_TIMEOUT_MS);
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
 
             const rawData = await response.json();
-            console.log('[UI] Raw data received:', rawData);
             this.rawJsonData = rawData;
             this.viewManager.setRawData(rawData);
 
@@ -140,7 +138,6 @@ export class UIController {
 
         } catch (error) {
             this.hideLoading();
-            console.error('[UI] Error:', error);
             this.showError(error.message);
         }
     }
@@ -178,9 +175,9 @@ export class UIController {
 // Initialize immediately when DOM is ready, or wait for DOMContentLoaded
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-        window.uiController = new UIController();
+        new UIController();
     });
 } else {
     // DOM is already ready
-    window.uiController = new UIController();
+    new UIController();
 }

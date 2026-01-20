@@ -47,9 +47,6 @@ export class InputHandler {
         const url = this.urlInput.value.trim();
         const isValid = this.isValidUrl(url);
 
-        // Debug logging for troubleshooting
-        console.log('[InputHandler] URL validation:', { url, isValid });
-
         this.analyzeBtn.disabled = !isValid;
 
         if (url !== this.getUrl()) {
